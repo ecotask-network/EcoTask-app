@@ -9,6 +9,10 @@ import {
   BASE_FEE,
   Account,
   NotFoundError,
+  Contract,
+  Address,
+  nativeToScVal,
+  rpc,
 } from '@stellar/stellar-sdk';
 import Config from 'react-native-config';
 
@@ -215,6 +219,52 @@ export async function signAndSubmitPayment(params: {
   const transaction = TransactionBuilder.fromXDR(signedXDR, NETWORK);
   const result = await server.submitTransaction(transaction);
   return { hash: result.hash };
+}
+
+const SOROBAN_RPC_URL =
+  Config.SOROBAN_RPC_URL ||
+  (NETWORK === Networks.TESTNET
+    ? 'https://soroban-testnet.stellar.org'
+    : 'https://mainnet.sorobanrpc.com');
+
+/**
+ * Builds and prepares a Soroban `create_escrowed_task` transaction on
+ * `task-registry` so a sponsor can sign it with Freighter, Lobstr (SEP-7),
+ * or an in-app wallet to lock USDC escrow on-chain.
+ */
+export async function buildCreateEscrowedTaskXdr(params: {
+  registryContractId: string;
+  creatorPublicKey: string;
+  taskType: string;
+  locationHashBytes: Uint8Array;
+  rewardAmountMicros: bigint;
+  maxCompletions: number;
+  expiresAtUnix: number;
+}): Promise<string> {
+  const rpcServer = new rpc.Server(SOROBAN_RPC_URL);
+  const account = await rpcServer.getAccount(params.creatorPublicKey);
+  const contract = new Contract(params.registryContractId);
+
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: NETWORK,
+  })
+    .addOperation(
+      contract.call(
+        'create_escrowed_task',
+        new Address(params.creatorPublicKey).toScVal(),
+        nativeToScVal(params.taskType, { type: 'string' }),
+        nativeToScVal(params.locationHashBytes, { type: 'bytes' }),
+        nativeToScVal(params.rewardAmountMicros, { type: 'i128' }),
+        nativeToScVal(params.maxCompletions, { type: 'u32' }),
+        nativeToScVal(BigInt(params.expiresAtUnix), { type: 'u64' }),
+      ),
+    )
+    .setTimeout(60)
+    .build();
+
+  const prepared = await rpcServer.prepareTransaction(tx);
+  return prepared.toXDR();
 }
 
 export {

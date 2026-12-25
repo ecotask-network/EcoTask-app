@@ -11,6 +11,7 @@
 import axios from 'axios';
 import { Linking } from 'react-native';
 import Config from 'react-native-config';
+import { authenticateSep10, type Sep10Signer } from './sep10';
 
 export interface Sep24AnchorConfig {
   transferServerUrl: string;
@@ -129,14 +130,30 @@ export async function initiateUsdcWithdraw(params: {
 export async function openSep24WithdrawFlow(params: {
   anchorDomain?: string;
   account: string;
-  sep10Token: string;
+  sep10Token?: string;
+  signTransaction?: Sep10Signer;
   amount?: string;
 }): Promise<Sep24InteractiveResponse> {
   const anchor = await discoverAnchor(params.anchorDomain);
+
+  let token = params.sep10Token;
+  if (!token) {
+    if (!anchor.webAuthEndpoint || !params.signTransaction) {
+      throw new Error(
+        'SEP-10 authentication requires anchor WEB_AUTH_ENDPOINT and a wallet signer',
+      );
+    }
+    token = await authenticateSep10({
+      webAuthEndpoint: anchor.webAuthEndpoint,
+      account: params.account,
+      signTransaction: params.signTransaction,
+    });
+  }
+
   const interactive = await initiateUsdcWithdraw({
     transferServerUrl: anchor.transferServerUrl,
     account: params.account,
-    sep10Token: params.sep10Token,
+    sep10Token: token,
     amount: params.amount,
   });
   await Linking.openURL(interactive.url);

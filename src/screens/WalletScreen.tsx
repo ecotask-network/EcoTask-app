@@ -8,9 +8,11 @@ import {
   Alert,
 } from 'react-native';
 import { useWalletStore } from '../store/walletStore';
-import { useUserStore } from '../store/userStore';
 import { useStellarWallet } from '../hooks/useStellarWallet';
 import { openSep24WithdrawFlow } from '../services/sep24';
+import { signPaymentXDR } from '../services/stellar';
+import { getSecretKey } from '../services/walletVault';
+import { openLobstrForSigning } from '../services/lobstr';
 import { colors, spacing } from '../utils/theme';
 import EmptyState from '../components/EmptyState';
 import Skeleton from '../components/LoadingSkeleton';
@@ -22,9 +24,8 @@ const REFRESH_CONTROL_COLORS = [colors.primary];
 
 export default function WalletScreen() {
   const navigation = useTabNavigation();
-  const { balance, ecoBalance, usdcBalance, publicKey, isConnected } =
+  const { balance, ecoBalance, usdcBalance, publicKey, isConnected, walletType } =
     useWalletStore();
-  const authToken = useUserStore(state => state.token);
   const { disconnectWallet, refreshBalance } = useStellarWallet();
   const [cashOutLoading, setCashOutLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -273,10 +274,10 @@ export default function WalletScreen() {
       <TouchableOpacity
         disabled={cashOutLoading || !publicKey}
         onPress={async () => {
-          if (!publicKey || !authToken) {
+          if (!publicKey) {
             Alert.alert(
-              'Authentication required',
-              'Please sign in with your Stellar wallet before cashing out.',
+              'Wallet required',
+              'Please connect your Stellar wallet before cashing out.',
             );
             return;
           }
@@ -284,7 +285,18 @@ export default function WalletScreen() {
           try {
             await openSep24WithdrawFlow({
               account: publicKey,
-              sep10Token: authToken,
+              signTransaction: async challengeXdr => {
+                if (walletType === 'lobstr') {
+                  return openLobstrForSigning(challengeXdr, publicKey);
+                }
+                const secret = getSecretKey(publicKey);
+                if (!secret) {
+                  throw new Error(
+                    'No local signing key found; connect with Lobstr or an in-app wallet.',
+                  );
+                }
+                return signPaymentXDR(challengeXdr, secret);
+              },
             });
           } catch (err) {
             Alert.alert(
