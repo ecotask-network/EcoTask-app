@@ -1,3 +1,8 @@
+jest.mock('react-native-config', () => ({
+  __esModule: true,
+  default: { STELLAR_NETWORK: 'testnet' },
+}));
+
 import axios from 'axios';
 import { authenticateSep10 } from '../services/sep10';
 

@@ -24,8 +24,14 @@ const REFRESH_CONTROL_COLORS = [colors.primary];
 
 export default function WalletScreen() {
   const navigation = useTabNavigation();
-  const { balance, ecoBalance, usdcBalance, publicKey, isConnected, walletType } =
-    useWalletStore();
+  const {
+    balance,
+    ecoBalance,
+    usdcBalance,
+    publicKey,
+    isConnected,
+    walletType,
+  } = useWalletStore();
   const { disconnectWallet, refreshBalance } = useStellarWallet();
   const [cashOutLoading, setCashOutLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -75,6 +81,43 @@ export default function WalletScreen() {
   const handleRetry = useCallback(() => {
     void loadBalance('retry');
   }, [loadBalance]);
+
+  const handleCashOut = useCallback(async () => {
+    if (!publicKey) {
+      Alert.alert(
+        'Wallet required',
+        'Please connect your Stellar wallet before cashing out.',
+      );
+      return;
+    }
+    setCashOutLoading(true);
+    try {
+      await openSep24WithdrawFlow({
+        account: publicKey,
+        signTransaction: async challengeXdr => {
+          if (walletType === 'lobstr') {
+            return openLobstrForSigning(challengeXdr, publicKey);
+          }
+          const secret = getSecretKey(publicKey);
+          if (!secret) {
+            throw new Error(
+              'No local signing key found; connect with Lobstr or an in-app wallet.',
+            );
+          }
+          return signPaymentXDR(challengeXdr, secret);
+        },
+      });
+    } catch (err) {
+      Alert.alert(
+        'Cash Out Unavailable',
+        err instanceof Error
+          ? err.message
+          : 'Could not open SEP-24 anchor off-ramp.',
+      );
+    } finally {
+      setCashOutLoading(false);
+    }
+  }, [publicKey, walletType]);
 
   if (!isConnected) {
     return (
@@ -273,42 +316,7 @@ export default function WalletScreen() {
 
       <TouchableOpacity
         disabled={cashOutLoading || !publicKey}
-        onPress={async () => {
-          if (!publicKey) {
-            Alert.alert(
-              'Wallet required',
-              'Please connect your Stellar wallet before cashing out.',
-            );
-            return;
-          }
-          setCashOutLoading(true);
-          try {
-            await openSep24WithdrawFlow({
-              account: publicKey,
-              signTransaction: async challengeXdr => {
-                if (walletType === 'lobstr') {
-                  return openLobstrForSigning(challengeXdr, publicKey);
-                }
-                const secret = getSecretKey(publicKey);
-                if (!secret) {
-                  throw new Error(
-                    'No local signing key found; connect with Lobstr or an in-app wallet.',
-                  );
-                }
-                return signPaymentXDR(challengeXdr, secret);
-              },
-            });
-          } catch (err) {
-            Alert.alert(
-              'Cash Out Unavailable',
-              err instanceof Error
-                ? err.message
-                : 'Could not open SEP-24 anchor off-ramp.',
-            );
-          } finally {
-            setCashOutLoading(false);
-          }
-        }}
+        onPress={() => void handleCashOut()}
         style={{
           marginTop: spacing.md,
           padding: spacing.md,

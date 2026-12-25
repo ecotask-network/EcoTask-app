@@ -52,7 +52,9 @@ const DEFAULT_ANCHOR_DOMAIN =
 export function parseStellarToml(toml: string): Sep24AnchorConfig {
   const transferMatch = toml.match(/TRANSFER_SERVER_SEP0024\s*=\s*"([^"]+)"/);
   if (!transferMatch || !transferMatch[1]) {
-    throw new Error('Anchor stellar.toml does not advertise TRANSFER_SERVER_SEP0024');
+    throw new Error(
+      'Anchor stellar.toml does not advertise TRANSFER_SERVER_SEP0024',
+    );
   }
   const authMatch = toml.match(/WEB_AUTH_ENDPOINT\s*=\s*"([^"]+)"/);
   return {
@@ -67,7 +69,9 @@ export function parseStellarToml(toml: string): Sep24AnchorConfig {
 export async function discoverAnchor(
   anchorDomain: string = DEFAULT_ANCHOR_DOMAIN,
 ): Promise<Sep24AnchorConfig> {
-  const cleanDomain = anchorDomain.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const cleanDomain = anchorDomain
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '');
   const { data } = await axios.get<string>(
     `https://${cleanDomain}/.well-known/stellar.toml`,
     { timeout: 10_000, responseType: 'text' },
