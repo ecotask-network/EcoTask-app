@@ -56,7 +56,8 @@ The app is designed with **low-bandwidth environments** in mind — optimized fo
 | 🗂️ **Task Browser**          | ✅     | Filter by type, search, sort by distance/reward/difficulty, adjustable radius  |
 | 📸 **Proof Submission**      | ✅     | Real camera capture with GPS metadata via Vision Camera                        |
 | 🔑 **Wallet Authentication** | ✅     | Sign challenges with your Stellar wallet (Freighter or in-app) to authenticate |
-| 💸 **Instant Rewards**       | ✅     | Receive ECO tokens after task verification                                     |
+| 💸 **Instant Rewards**       | ✅     | Receive ECO or escrowed USDC tokens after task verification                    |
+| 🏦 **SEP-24 Cash Out**       | ✅     | Anchor discovery, SEP-10 web auth, and interactive USDC off-ramp               |
 | 📈 **Impact Dashboard**      | ✅     | Track trees planted, plastic collected, CO₂ offset per task type               |
 | 📊 **Earnings Analytics**    | ✅     | Total earnings, task-type breakdown and 4-week trend chart                     |
 | 💰 **Transaction History**   | ✅     | View recent Stellar payments on the wallet screen                              |
@@ -138,6 +139,8 @@ ecotask-app/
 │   │   ├── stellar.ts            # Stellar SDK: balances, signing, payments
 │   │   ├── ipfs.ts               # IPFS pinning via Pinata API
 │   │   ├── lobstr.ts             # Lobstr SEP-7 deep-link: URI build, callback, pay
+│   │   ├── sep10.ts              # SEP-10 Web Authentication client
+│   │   ├── sep24.ts              # SEP-24 anchor discovery & interactive USDC cash-out
 │   │   ├── notifications.ts      # Push notification registration
 │   │   ├── proofQueue.ts         # Persistent offline proof queue (deduped)
 │   │   └── walletVault.ts        # Per-account in-app secret key storage
