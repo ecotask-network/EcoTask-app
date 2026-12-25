@@ -5,9 +5,12 @@ import {
   TouchableOpacity,
   ScrollView,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { useWalletStore } from '../store/walletStore';
+import { useUserStore } from '../store/userStore';
 import { useStellarWallet } from '../hooks/useStellarWallet';
+import { openSep24WithdrawFlow } from '../services/sep24';
 import { colors, spacing } from '../utils/theme';
 import EmptyState from '../components/EmptyState';
 import Skeleton from '../components/LoadingSkeleton';
@@ -21,7 +24,9 @@ export default function WalletScreen() {
   const navigation = useTabNavigation();
   const { balance, ecoBalance, usdcBalance, publicKey, isConnected } =
     useWalletStore();
+  const authToken = useUserStore(state => state.token);
   const { disconnectWallet, refreshBalance } = useStellarWallet();
+  const [cashOutLoading, setCashOutLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
@@ -263,6 +268,49 @@ export default function WalletScreen() {
         }}
       >
         <Text style={{ color: '#FFF', fontWeight: '600' }}>Send Tokens</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        disabled={cashOutLoading || !publicKey}
+        onPress={async () => {
+          if (!publicKey || !authToken) {
+            Alert.alert(
+              'Authentication required',
+              'Please sign in with your Stellar wallet before cashing out.',
+            );
+            return;
+          }
+          setCashOutLoading(true);
+          try {
+            await openSep24WithdrawFlow({
+              account: publicKey,
+              sep10Token: authToken,
+            });
+          } catch (err) {
+            Alert.alert(
+              'Cash Out Unavailable',
+              err instanceof Error
+                ? err.message
+                : 'Could not open SEP-24 anchor off-ramp.',
+            );
+          } finally {
+            setCashOutLoading(false);
+          }
+        }}
+        style={{
+          marginTop: spacing.md,
+          padding: spacing.md,
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.primary,
+          borderRadius: 12,
+          alignItems: 'center',
+          opacity: cashOutLoading ? 0.6 : 1,
+        }}
+      >
+        <Text style={{ color: colors.primary, fontWeight: '600' }}>
+          {cashOutLoading ? 'Opening Anchor…' : 'Cash Out USDC (SEP-24)'}
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
